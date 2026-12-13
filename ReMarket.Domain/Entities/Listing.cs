@@ -4,18 +4,18 @@ namespace ReMarket.Domain.Entities;
 
 public class Listing
 {
-    public Guid Id { get; private set; } = Guid.NewGuid();
-    public Guid SellerId { get; private set; }
-    public Guid CategoryId { get; private set; }
-    public string Title { get; private set; } = "";
-    public string Description { get; private set; } = "";
-    public decimal AskingPrice { get; private set; }
-    public ListingCondition Condition { get; private set; }
-    public string PickupLocation { get; private set; } = "";
-    public ListingStatus Status { get; private set; } = ListingStatus.Active;
-    public int ReportCount { get; private set; }
-    public DateTime CreatedAt { get; private set; } = DateTime.UtcNow;
-    public DateTime? UpdatedAt { get; private set; }
+    public Guid Id { get; private set; } = Guid.NewGuid(); //ID bài đăng
+    public Guid SellerId { get; private set; } //ID người bán
+    public Guid CategoryId { get; private set; } //ID danh mục sp
+    public string Title { get; private set; } = ""; 
+    public string Description { get; private set; } = ""; //Mô tả
+    public decimal AskingPrice { get; private set; } //Giá đăng bán
+    public ListingCondition Condition { get; private set; } 
+    public string PickupLocation { get; private set; } = ""; //Địa điểm giao dịch
+    public ListingStatus Status { get; private set; } = ListingStatus.Active; // Mặc định trạng thái là active vì vừa mới đăng bài
+    public int ReportCount { get; private set; } // SL báo cáo bài đăng
+    public DateTime CreatedAt { get; private set; } = DateTime.UtcNow; // Thời gian tạo bài đăng
+    public DateTime? UpdatedAt { get; private set; } // Thời gian cập nhật bài đăng
 
     private Listing() { }
 

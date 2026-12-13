@@ -4,14 +4,14 @@ namespace ReMarket.Domain.Entities;
 
 public class Offer
 {
-    public Guid Id { get; private set; } = Guid.NewGuid();
-    public Guid ListingId { get; private set; }
-    public Guid BuyerId { get; private set; }
-    public decimal OfferedPrice { get; private set; }
-    public string Note { get; private set; } = "";
-    public OfferStatus Status { get; private set; } = OfferStatus.Pending;
+    public Guid Id { get; private set; } = Guid.NewGuid(); //ID của lượt trả giá
+    public Guid ListingId { get; private set; } //ID bài đăng
+    public Guid BuyerId { get; private set; } //ID người trả giá
+    public decimal OfferedPrice { get; private set; } //Giá người mua đề xuất
+    public string Note { get; private set; } = ""; 
+    public OfferStatus Status { get; private set; } = OfferStatus.Pending; // Trạng thái mặc định là pending
     public DateTime CreatedAt { get; private set; } = DateTime.UtcNow;
-    public DateTime? RespondedAt { get; private set; }
+    public DateTime? RespondedAt { get; private set; } //TG phản hồi
 
     private Offer() { }
 
