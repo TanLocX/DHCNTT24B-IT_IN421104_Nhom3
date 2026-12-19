@@ -104,6 +104,15 @@ builder.Services.AddCors(o => o.AddPolicy("ReMarketWeb", p => p
 
 var app = builder.Build();
 
+using (var scope = app.Services.CreateScope())
+{
+    var sp = scope.ServiceProvider;
+    await DbSeeder.SeedAsync(
+        sp.GetRequiredService<ReMarketDbContext>(),
+        sp.GetRequiredService<UserManager<AppUser>>(),
+        sp.GetRequiredService<RoleManager<AppRole>>());
+}
+
 app.UseSerilogRequestLogging();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
