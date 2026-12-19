@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
 using ReMarket.API.Middleware;
+using ReMarket.Application.Reviews;
 using ReMarket.Domain.Abstractions;
 using ReMarket.Infrastructure.Persistence;
 using Serilog;
@@ -42,6 +43,7 @@ builder.Services.AddScoped<IOfferRepository, EfOfferRepository>();
 builder.Services.AddScoped<IListingReportRepository, EfListingReportRepository>();
 builder.Services.AddScoped<ITransactionRepository, EfTransactionRepository>();
 builder.Services.AddScoped<ISellerReviewRepository, EfSellerReviewRepository>();
+builder.Services.AddScoped<ReviewService>();
 
 builder.Services.AddCors(o => o.AddPolicy("ReMarketWeb", p => p
     .WithOrigins(builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [])
