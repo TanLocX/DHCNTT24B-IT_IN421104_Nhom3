@@ -1,12 +1,26 @@
+using System.Text;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using ReMarket.API.Middleware;
+using ReMarket.API.Security;
+using ReMarket.Application.Auth;
 using ReMarket.Application.Reviews;
 using ReMarket.Domain.Abstractions;
+using ReMarket.Infrastructure.Auth;
 using ReMarket.Infrastructure.Persistence;
 using Serilog;
+using AppHasher = ReMarket.Application.Auth.IPasswordHasher;
 
 var builder = WebApplication.CreateBuilder(args);
+
+var jwt = builder.Configuration.GetSection("JwtSettings");
+var secret = jwt["Secret"];
+if (string.IsNullOrEmpty(secret) || Encoding.UTF8.GetByteCount(secret) < 32)
+    throw new InvalidOperationException("JwtSettings:Secret must be at least 32 bytes. Use user-secrets or env vars.");
 
 builder.Host.UseSerilog((ctx, cfg) => cfg.ReadFrom.Configuration(ctx.Configuration).Enrich.FromLogContext());
 
@@ -35,7 +49,24 @@ builder.Services.AddDbContext<ReMarketDbContext>(o =>
     else o.UseNpgsql(conn);
 });
 
+builder.Services.AddIdentityCore<AppUser>(o =>
+    {
+        o.Password.RequiredLength = 8;
+        o.Password.RequireDigit = true;
+        o.Password.RequireUppercase = true;
+        o.User.RequireUniqueEmail = true;
+    })
+    .AddRoles<AppRole>()
+    .AddEntityFrameworkStores<ReMarketDbContext>();
+
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<AppHasher, Argon2PasswordHasher>();
+builder.Services.AddScoped<IPasswordHasher<AppUser>, IdentityArgon2Hasher>();
+builder.Services.AddSingleton<ITokenService, JwtTokenService>();
+builder.Services.AddScoped<IAccountRepository, AccountRepository>();
+builder.Services.AddScoped<IRefreshTokenStore, RefreshTokenStore>();
+builder.Services.AddScoped<LoginCommandHandler>();
+builder.Services.AddScoped<RefreshCommandHandler>();
 builder.Services.AddScoped<IUnitOfWork, EfUnitOfWork>();
 builder.Services.AddScoped<ICategoryRepository, EfCategoryRepository>();
 builder.Services.AddScoped<IListingRepository, EfListingRepository>();
@@ -45,12 +76,44 @@ builder.Services.AddScoped<ITransactionRepository, EfTransactionRepository>();
 builder.Services.AddScoped<ISellerReviewRepository, EfSellerReviewRepository>();
 builder.Services.AddScoped<ReviewService>();
 
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(opts =>
+    {
+        opts.MapInboundClaims = false;
+        opts.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true, ValidIssuer = jwt["Issuer"],
+            ValidateAudience = true, ValidAudience = jwt["Audience"],
+            ValidateLifetime = true, ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret)),
+            ClockSkew = TimeSpan.Zero, NameClaimType = "sub", RoleClaimType = "role"
+        };
+    });
+builder.Services.AddAuthorization(Policies.Configure);
+
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.AddPolicy("auth", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+});
+
 builder.Services.AddCors(o => o.AddPolicy("ReMarketWeb", p => p
     .WithOrigins(builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [])
     .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
     .WithHeaders("Authorization", "Content-Type")));
 
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var sp = scope.ServiceProvider;
+    await DbSeeder.SeedAsync(
+        sp.GetRequiredService<ReMarketDbContext>(),
+        sp.GetRequiredService<UserManager<AppUser>>(),
+        sp.GetRequiredService<RoleManager<AppRole>>());
+}
 
 app.UseSerilogRequestLogging();
 app.UseExceptionHandler();
@@ -65,6 +128,8 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseCors("ReMarketWeb");
+app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapGet("/healthz", () => Results.Ok(new { status = "Healthy" }));
