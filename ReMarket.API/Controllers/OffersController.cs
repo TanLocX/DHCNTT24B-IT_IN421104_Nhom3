@@ -33,4 +33,16 @@ public class OffersController(OfferService offers) : ControllerBase
     [HttpGet("offers/my")]
     public async Task<ActionResult<IReadOnlyList<OfferDto>>> GetMyOffers(CancellationToken ct) =>
         Ok(await offers.GetByBuyerAsync(CurrentUserId, ct));
+
+    [HttpPost("offers/{offerId:guid}/accept")]
+    public async Task<ActionResult<OfferDto>> Accept(Guid offerId, CancellationToken ct) =>
+        Ok(await offers.AcceptAsync(offerId, CurrentUserId, ct));
+
+    [HttpPost("offers/{offerId:guid}/reject")]
+    public async Task<ActionResult<OfferDto>> Reject(Guid offerId, CancellationToken ct) =>
+        Ok(await offers.RejectAsync(offerId, CurrentUserId, ct));
+
+    [HttpPost("offers/{offerId:guid}/withdraw")]
+    public async Task<ActionResult<OfferDto>> Withdraw(Guid offerId, CancellationToken ct) =>
+        Ok(await offers.WithdrawAsync(offerId, CurrentUserId, ct));
 }
