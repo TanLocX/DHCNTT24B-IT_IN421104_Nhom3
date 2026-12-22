@@ -8,6 +8,7 @@ using Microsoft.OpenApi.Models;
 using ReMarket.API.Middleware;
 using ReMarket.API.Security;
 using ReMarket.Application.Auth;
+using ReMarket.Application.Reviews;
 using ReMarket.Domain.Abstractions;
 using ReMarket.Infrastructure.Auth;
 using ReMarket.Infrastructure.Persistence;
@@ -73,6 +74,7 @@ builder.Services.AddScoped<IOfferRepository, EfOfferRepository>();
 builder.Services.AddScoped<IListingReportRepository, EfListingReportRepository>();
 builder.Services.AddScoped<ITransactionRepository, EfTransactionRepository>();
 builder.Services.AddScoped<ISellerReviewRepository, EfSellerReviewRepository>();
+builder.Services.AddScoped<ReviewService>();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(opts =>
