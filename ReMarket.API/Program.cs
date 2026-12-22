@@ -9,9 +9,11 @@ using ReMarket.API.Middleware;
 using ReMarket.API.Security;
 using ReMarket.Application.Auth;
 using ReMarket.Application.Reviews;
+using ReMarket.Application.Transactions;
 using ReMarket.Domain.Abstractions;
 using ReMarket.Infrastructure.Auth;
 using ReMarket.Infrastructure.Persistence;
+using ReMarket.Infrastructure.Qr;
 using Serilog;
 using AppHasher = ReMarket.Application.Auth.IPasswordHasher;
 
@@ -63,6 +65,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<AppHasher, Argon2PasswordHasher>();
 builder.Services.AddScoped<IPasswordHasher<AppUser>, IdentityArgon2Hasher>();
 builder.Services.AddSingleton<ITokenService, JwtTokenService>();
+builder.Services.AddSingleton<IQrTokenService, QrTokenService>();
 builder.Services.AddScoped<IAccountRepository, AccountRepository>();
 builder.Services.AddScoped<IRefreshTokenStore, RefreshTokenStore>();
 builder.Services.AddScoped<LoginCommandHandler>();
@@ -75,6 +78,7 @@ builder.Services.AddScoped<IListingReportRepository, EfListingReportRepository>(
 builder.Services.AddScoped<ITransactionRepository, EfTransactionRepository>();
 builder.Services.AddScoped<ISellerReviewRepository, EfSellerReviewRepository>();
 builder.Services.AddScoped<ReviewService>();
+builder.Services.AddScoped<TransactionService>();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(opts =>
@@ -96,6 +100,9 @@ builder.Services.AddRateLimiter(o =>
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     o.AddPolicy("auth", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+    o.AddPolicy("qr-confirm", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.User.FindFirst("sub")?.Value ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
 });
 
